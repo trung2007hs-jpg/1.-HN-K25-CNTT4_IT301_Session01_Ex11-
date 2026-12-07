@@ -4,8 +4,9 @@ def validate_discount(percent):
 
 def discounted_price(price, percent):
     validate_discount(percent)
-    discounted = price * (100 - percent) / 100
-    return int(round(discounted, -3))
+    discounted = price * (100 - percent) // 100
+    rounded_down = discounted // 1000 * 1000
+    return max(1000, rounded_down)
 
 def apply_discount_in_place(prices, percent):
     validate_discount(percent)
