@@ -1,71 +1,157 @@
-## 1. Phân tích Input / Output & Các Edge Cases (Bẫy dữ liệu)
+# PHÂN TÍCH VÀ THIẾT KẾ GIẢI PHÁP — GIẢM GIÁ HÀNG LOẠT
 
-### 1.1. Tổng quan 4 hàm trong `giam_gia.py`
+## 1. Dữ liệu đầu vào và quy tắc chung
 
-1. `discounted_price(price: int, percent: int) -> int`
-   - **Đầu vào:**
-     - `price` (`int`): Giá niêm yết của một sản phẩm (đơn vị: đồng).
-     - `percent` (`int`): Phần trăm giảm giá, yêu cầu nằm trong khoảng `[1, 90]`.
-   - **Đầu ra (trường hợp thường):** `int` — Giá sau khi giảm `percent` %, làm tròn **xuống** đến bội số của `1.000` đồng, không thấp hơn giá sàn `1.000` đồng.
-   - **Khi gặp lỗi / bẫy:**
-     - Nếu `percent < 1` hoặc `percent > 90` (ví dụ: `-5`, `0`, `91`, `95` — **Bẫy 1**): ném ngoại lệ `ValueError("Phần trăm giảm phải từ 1 đến 90.")`.
-     - Nếu tính ra giá trị nhỏ hơn `1000` (ví dụ: `1.500đ` giảm `15%` ra `1.275đ`, làm tròn xuống thành `1.000đ`; hoặc trường hợp làm tròn xuống ra `0đ` — **Bẫy 3**): trả về `1000` (giá sàn).
+Trong bài này, `price` là giá của một sản phẩm, được lưu bằng số nguyên không âm (`int`) và tính theo đồng. `prices` là danh sách các giá (`list[int]`); vị trí của mỗi giá tương ứng với một sản phẩm. `percent` là phần trăm giảm, phải nằm trong khoảng từ `1` đến `90`.
 
-2. `apply_discount_in_place(prices: list[int], percent: int) -> None`
-   - **Đầu vào:**
-     - `prices` (`list[int]`): Danh sách giá gốc của gian hàng (được cập nhật trực tiếp tại chỗ).
-     - `percent` (`int`): Phần trăm giảm giá (`1 <= percent <= 90`).
-   - **Đầu ra (trường hợp thường):** `None` — Cập nhật từng phần tử `prices[i]` thành giá sau giảm ngay trên chính list `prices` truyền vào. Không tạo list mới.
-   - **Khi gặp lỗi / bẫy:**
-     - Nếu `percent` ngoài khoảng `[1, 90]` (**Bẫy 1**): ném `ValueError("Phần trăm giảm phải từ 1 đến 90.")`. Kiểm tra `percent` ngay đầu hàm trước vòng lặp để không sửa dở dang `prices`.
-     - Nếu `prices` rỗng (`[]`) và `percent` hợp lệ (**Bẫy 5**): không có phần tử nào cần sửa, giữ nguyên `[]` và trả về `None`.
-     - Lưu ý sử dụng (**Bẫy 5**): không viết `prices = apply_discount_in_place(prices, percent)` vì hàm trả về `None`, sẽ ghi đè biến `prices` thành `None` và làm mất bảng giá.
-
-3. `discounted_copy(prices: list[int], percent: int) -> list[int]`
-   - **Đầu vào:**
-     - `prices` (`list[int]`): Danh sách giá gốc của gian hàng.
-     - `percent` (`int`): Phần trăm giảm giá (`1 <= percent <= 90`).
-   - **Đầu ra (trường hợp thường):** `list[int]` — Một **list mới** chứa giá sau giảm theo đúng thứ tự của `prices`; list `prices` ban đầu được giữ nguyên hoàn toàn.
-   - **Khi gặp lỗi / bẫy:**
-     - Nếu `percent` ngoài khoảng `[1, 90]` (**Bẫy 1**): ném `ValueError("Phần trăm giảm phải từ 1 đến 90.")`.
-     - Tránh lỗi **Bẫy 4**: không gán `result = prices` rồi sửa trực tiếp trên `result`, vì làm vậy cả hai tên biến cùng trỏ tới một list và làm hỏng giá gốc.
-     - Nếu `prices` rỗng (`[]`) và `percent` hợp lệ (**Bẫy 5**): trả về một list rỗng mới `[]`.
-
-4. `total_after_discount(prices: list[int], percent: int) -> int`
-   - **Đầu vào:**
-     - `prices` (`list[int]`): Danh sách giá gốc của gian hàng.
-     - `percent` (`int`): Phần trăm giảm giá (`1 <= percent <= 90`).
-   - **Đầu ra (trường hợp thường):** `int` — Tổng giá sau giảm của tất cả sản phẩm (mua mỗi sản phẩm một cái). Không tạo list mới.
-   - **Khi gặp lỗi / bẫy:**
-     - Nếu `percent` ngoài khoảng `[1, 90]` (**Bẫy 1**): ném `ValueError("Phần trăm giảm phải từ 1 đến 90.")`.
-     - Nếu `prices` rỗng (`[]`) và `percent` hợp lệ (**Bẫy 5**): trả về `0`.
-
----
-
-### 1.2. Bảng tổng hợp ứng xử theo từng Edge Case
-
-| Edge Case | Hàm liên quan | Hành vi mong đợi |
-| :--- | :--- | :--- |
-| **Bẫy 1**: `percent` là `-5`, `0`, `91`, `95` | Cả 4 hàm | Raise `ValueError("Phần trăm giảm phải từ 1 đến 90.")` |
-| **Bẫy 2**: Làm tròn xuống (vd `99.000đ`, giảm `15%`) | `discounted_price` và 3 hàm còn lại | Ra `84.150đ` -> làm tròn xuống `84.000đ` (không làm tròn lên/gần nhất) |
-| **Bẫy 3**: Giá sàn `1.000đ` (vd `1.500đ`, giảm `15%`) | `discounted_price` và 3 hàm còn lại | `1.275đ` -> làm tròn xuống `1.000đ`; nếu `< 1.000đ` nâng lên `1.000đ` |
-| **Bẫy 4**: Xem trước làm hỏng giá gốc | `discounted_copy` | Trả về list mới; list gốc giữ nguyên giá trị ban đầu |
-| **Bẫy 5**: Dùng return của hàm áp dụng & list rỗng `[]` | `apply_discount_in_place`, cả 4 hàm | Hàm áp dụng trả về `None` (không gán đè biến); list `[]` chạy bình thường (`[]` / `0` / `None`) |
-
----
-
-## 2. Thiết kế giải pháp & Công thức số nguyên
-
-### 2.1. Công thức làm tròn xuống đến nghìn đồng chỉ dùng phép tính số nguyên
-
-Quy tắc nghiệp vụ:
-- Giá sau giảm lý thuyết: `int(round(discounted, -3))`
-- Làm tròn **xuống** đến bội số của `1.000` đồng, và áp giá sàn tối thiểu `1.000` đồng.
-
-Để tránh sai số dấu phẩy động (`float`) và chỉ sử dụng phép toán số nguyên:
-- Gọi `remaining = 100 - percent` (với `1 <= percent <= 90`, ta có `10 <= remaining <= 99`).
-- Giá trị sau giảm làm tròn xuống tới `1.000` đồng là:
+Giá sau giảm được làm tròn xuống bội số gần nhất của `1.000đ`, nhưng không bao giờ thấp hơn `1.000đ`. Nếu phần trăm giảm không hợp lệ, kể cả khi danh sách rỗng, hàm phải báo:
 
 ```text
-floor_thousand = ((price * (100 - percent)) // 100_000) * 1000
-final_price = max(1000, floor_thousand)
+ValueError: Phần trăm giảm phải từ 1 đến 90.
+```
+
+Ba hàm xử lý danh sách đều dùng `discounted_price` để tính giá, tránh phải viết quy tắc giảm giá ở nhiều nơi. Các hàm cũng kiểm tra phần trăm trước khi bắt đầu xử lý danh sách.
+
+## 2. Phân tích từng hàm
+
+### 2.1. `discounted_price(price, percent)`
+
+- **Đầu vào:** `price: int` là giá gốc; `percent: int` là phần trăm giảm.
+- **Kết quả bình thường:** Trả về một số nguyên là giá sau giảm, đã làm tròn xuống nghìn đồng và áp dụng giá sàn `1.000đ`. Chẳng hạn, `discounted_price(259000, 15)` trả về `220000`.
+- **Phần trăm không hợp lệ:** Với `0`, `91`, `95`, `-5` hoặc bất kỳ giá trị nào ngoài khoảng `[1, 90]`, hàm ném `ValueError` với thông báo nêu trên.
+- **Làm tròn xuống:** `99000` giảm `15%` còn `84150`; kết quả phải là `84000`, không phải kết quả làm tròn gần nhất.
+- **Giá sàn:** `1500` giảm `15%` còn `1275`, làm tròn xuống thành `1000`. Nếu kết quả làm tròn thấp hơn `1000` — ví dụ `1000` giảm `90%` — giá cuối cùng vẫn là `1000`.
+- Các trường hợp về list và giá trị trả về `None` không áp dụng cho hàm này vì nó chỉ nhận một mức giá.
+
+### 2.2. `apply_discount_in_place(prices, percent)`
+
+- **Đầu vào:** `prices: list[int]` là bảng giá cần cập nhật; `percent: int` là phần trăm giảm.
+- **Kết quả bình thường:** Thay từng giá trong chính list `prices` bằng giá sau giảm, giữ nguyên thứ tự, rồi trả về `None`. Hàm không sắp xếp và không tạo list khác.
+- **Phần trăm không hợp lệ:** Hàm báo `ValueError` trước khi sửa giá nào, nên bảng giá vẫn nguyên vẹn.
+- **Làm tròn và giá sàn:** Mỗi giá được tính qua `discounted_price`, nên dùng đúng cùng một quy tắc.
+- **Giá trị trả về:** Hàm trả về `None`, tương tự `list.sort()`. Vì vậy, không viết `prices = apply_discount_in_place(prices, 15)`; cách gán này sẽ khiến biến `prices` nhận giá trị `None`.
+- **List rỗng:** `apply_discount_in_place([], 15)` không sửa gì và trả về `None`. Nếu phần trăm sai, hàm vẫn báo lỗi trước khi đi vào vòng lặp.
+
+### 2.3. `discounted_copy(prices, percent)`
+
+- **Đầu vào:** `prices: list[int]` là bảng giá gốc; `percent: int` là phần trăm giảm.
+- **Kết quả bình thường:** Trả về một list mới chứa giá sau giảm theo đúng thứ tự ban đầu. List `prices` không thay đổi.
+- **Phần trăm không hợp lệ:** Hàm báo `ValueError` và không trả về list kết quả.
+- **Làm tròn và giá sàn:** Từng giá được tính qua `discounted_price`.
+- **Giữ nguyên list gốc:** Kết quả phải là một list riêng. Nếu viết `result = prices`, cả `result` và `prices` chỉ là hai tên cùng trỏ tới một list; sửa `result` khi đó cũng sẽ làm đổi bảng giá gốc.
+- **List rỗng:** Với `prices = []` và phần trăm hợp lệ, hàm trả về list rỗng mới `[]`. Nếu phần trăm sai, hàm vẫn báo lỗi.
+
+### 2.4. `total_after_discount(prices, percent)`
+
+- **Đầu vào:** `prices: list[int]` là bảng giá; `percent: int` là phần trăm giảm.
+- **Kết quả bình thường:** Trả về một số nguyên là tổng giá sau giảm của tất cả sản phẩm. Hàm cộng dồn vào một biến, không tạo list trung gian và không sửa bảng giá gốc.
+- **Phần trăm không hợp lệ:** Hàm báo `ValueError` trước khi tính tổng.
+- **Làm tròn và giá sàn:** Từng giá được tính qua `discounted_price` trước khi cộng vào tổng.
+- **List rỗng:** Trả về `0`; list đầu vào vẫn không đổi.
+
+## 3. Cách tính giá sau giảm
+
+### 3.1. Làm tròn xuống bằng phép tính số nguyên
+
+Giá sau giảm, trước khi làm tròn, được tính theo công thức:
+
+```text
+price * (100 - percent) / 100
+```
+
+Vì giá không âm, có thể dùng phép chia nguyên `//` để làm tròn xuống mà không cần số thực:
+
+```python
+discounted = price * (100 - percent) // 100
+rounded_down = discounted // 1000 * 1000
+final_price = max(1000, rounded_down)
+```
+
+Phép chia thứ hai lấy số nghìn nguyên thấp nhất, rồi nhân lại với `1000`. Cuối cùng, `max` bảo đảm giá không thấp hơn `1.000đ`.
+
+### 3.2. Ví dụ với mức giảm 15%
+
+| Giá gốc | Giá sau giảm trước khi làm tròn | Làm tròn xuống nghìn | Giá cuối cùng |
+|---:|---:|---:|---:|
+| 259.000đ | `259000 * 85 // 100 = 220150` | `220150 // 1000 * 1000` | `220000` |
+| 99.000đ | `99000 * 85 // 100 = 84150` | `84150 // 1000 * 1000` | `84000` |
+| 1.500đ | `1500 * 85 // 100 = 1275` | `1275 // 1000 * 1000` | `1000` |
+
+Giá sàn được áp dụng sau khi làm tròn. Ví dụ, `1000` giảm `90%` còn `100` đồng; làm tròn xuống sẽ thành `0`, nên giá cuối cùng được nâng lên `1000`.
+
+## 4. Các list trong bộ nhớ
+
+Trong sơ đồ, `catalog_prices` là biến của bên gọi. Tham số `prices` trong hàm cùng trỏ tới list đó; hai tên không có nghĩa là có hai list.
+
+### 4.1. Áp dụng giảm giá tại chỗ
+
+```text
+Trước khi gọi:
+catalog_prices ──┐
+                 ├──> List A: [259000, 99000, 1490000, 1500]
+prices (tham số) ┘
+
+Sau khi gọi:
+catalog_prices ──┐
+                 ├──> List A: [220000, 84000, 1266000, 1000]
+prices (tham số) ┘
+```
+
+Chỉ có **1 list**. Hàm sửa các phần tử trong list A và trả về `None`.
+
+### 4.2. Tạo bản xem trước
+
+```text
+catalog_prices ──┐
+                 ├──> List A: [259000, 99000, 1490000, 1500]  (giữ nguyên)
+prices (tham số) ┘
+
+preview_prices ─────> List B: [220000, 84000, 1266000, 1000]
+```
+
+Có **2 list**: list A là giá gốc, list B là kết quả giảm giá. Hai list độc lập và các sản phẩm vẫn giữ nguyên thứ tự.
+
+### 4.3. Tính tổng sau giảm
+
+```text
+catalog_prices ──┐
+                 ├──> List A: [259000, 99000, 1490000, 1500]  (giữ nguyên)
+prices (tham số) ┘
+
+total = 1571000
+```
+
+Chỉ có **1 list**. `total` là một số nguyên, không phải list; hàm không tạo list kết quả hay list trung gian.
+
+## 5. Kiểm tra phần trăm và độ phức tạp
+
+Khi `discounted_copy` xử lý 200.000 sản phẩm, nó gọi `discounted_price` 200.000 lần. Vì `discounted_price` kiểm tra `percent` ở đầu hàm, phép kiểm tra này cũng chạy 200.000 lần. Nếu `discounted_copy` tự kiểm tra phần trăm trước khi duyệt, sẽ có thêm một lần kiểm tra ở hàm ngoài.
+
+Mỗi lần kiểm tra chỉ tốn thời gian hằng số `O(1)`. Do đó, dù kiểm tra một lần hay 200.000 lần, tổng độ phức tạp của `discounted_copy` vẫn là `O(n)`.
+
+`apply_discount_in_place` cần kiểm tra phần trăm trước vòng lặp. Nếu phần trăm sai, hàm dừng trước khi sửa phần tử nào, vì thế list không thể bị giảm giá dở dang do lỗi này. `discounted_price` vẫn có thể tự kiểm tra phần trăm để bảo đảm an toàn khi được gọi riêng.
+
+| Hàm | Thời gian | Bộ nhớ phụ | Lý do |
+|---|---:|---:|---|
+| `discounted_price` | `O(1)` | `O(1)` | Chỉ tính một giá bằng các phép toán số nguyên. |
+| `apply_discount_in_place` | `O(n)` | `O(1)` | Duyệt list và ghi đè từng phần tử. |
+| `discounted_copy` | `O(n)` | `O(n)` | Cần list kết quả mới gồm `n` giá, đồng thời giữ list gốc. |
+| `total_after_discount` | `O(n)` | `O(1)` | Duyệt list và cộng dồn vào một biến tổng. |
+
+Với 200.000 sản phẩm, `discounted_copy` tạo thêm một list chứa 200.000 giá. Màn hình **Áp dụng** không nên gọi hàm này rồi thay list cũ bằng list mới: cách đó tốn thêm `O(n)` bộ nhớ, đồng thời các biến khác đang trỏ tới list cũ sẽ không thấy giá mới. Sửa trực tiếp từng phần tử vừa tiết kiệm bộ nhớ, vừa giữ nguyên list mà các phần khác của chương trình đang sử dụng.
+
+## 6. Kết quả chạy thử mong đợi
+
+Với bảng giá `[259000, 99000, 1490000, 1500]` và mức giảm `15%`, chạy `python giam_gia.py` sẽ in:
+
+```text
+Giá 259.000đ giảm 15%: 220000
+Xem trước: [220000, 84000, 1266000, 1000] | giá gốc: [259000, 99000, 1490000, 1500]
+Tổng nếu mua mỗi món một cái: 1571000
+Áp dụng tại chỗ trả về: None
+Giá sau khi áp dụng: [220000, 84000, 1266000, 1000]
+Gian hàng trống: [] 0
+Giảm 95%: Phần trăm giảm phải từ 1 đến 90.
+```
+
+Bản xem trước giữ nguyên bảng giá gốc; thao tác áp dụng cập nhật chính list ban đầu; còn hàm tính tổng không tạo list trung gian.
